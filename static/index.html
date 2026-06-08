@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CoolCalc AI — HVAC Project Assistant</title>
+  <meta name="description" content="AI-powered HVAC project creation assistant. Describe your project in natural language and let AI guide you through the process.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ── Header ─────────────────────────────────────── -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">
+          <span class="logo-icon">❄</span>
+          <span class="logo-text">CoolCalc<span class="logo-ai"> AI</span></span>
+        </div>
+        <div class="header-badge">HVAC Project Assistant</div>
+      </div>
+      <div class="header-right">
+        <div class="status-indicator">
+          <div class="status-dot" id="statusDot"></div>
+          <span class="status-text" id="statusText">Ready</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Main Layout ─────────────────────────────────── -->
+    <main class="main">
+
+      <!-- ── Chat Panel ──────────────────────────────── -->
+      <section class="chat-panel" aria-label="Conversation">
+
+        <div class="chat-messages" id="chatMessages">
+          <!-- Welcome message -->
+          <div class="message assistant" id="welcomeMsg">
+            <div class="message-avatar">AI</div>
+            <div class="message-body">
+              <div class="message-bubble">
+                <p>Hello! I'm your <strong>CoolCalc AI</strong> assistant. I'll help you set up a new HVAC project by asking a few targeted questions.</p>
+                <p>Start by describing what you need — for example:</p>
+                <ul class="examples">
+                  <li><em>"I need to install a mini-split for two bedrooms"</em></li>
+                  <li><em>"My central AC is 15 years old and needs replacing"</em></li>
+                  <li><em>"I want to improve the air quality in my home"</em></li>
+                </ul>
+              </div>
+              <div class="message-time">Just now</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="chat-input-area">
+          <div class="chat-input-wrapper" id="inputWrapper">
+            <textarea
+              id="chatInput"
+              class="chat-input"
+              placeholder="Describe your HVAC project..."
+              rows="1"
+              aria-label="Message input"
+            ></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()" aria-label="Send message" title="Send (Enter)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+          <div class="input-hint">Enter to send &nbsp;·&nbsp; Shift+Enter for new line</div>
+        </div>
+
+      </section>
+
+      <!-- ── Project Panel ───────────────────────────── -->
+      <aside class="project-panel" id="projectPanel" aria-label="Project details">
+
+        <!-- Empty state -->
+        <div class="project-empty" id="projectEmpty">
+          <div class="empty-icon">🏗</div>
+          <h3>No project yet</h3>
+          <p>Describe your HVAC project in the chat to get started.</p>
+        </div>
+
+        <!-- Template Card -->
+        <div class="panel-card template-card hidden" id="templateCard">
+          <div class="card-header">
+            <span class="card-label">Selected Template</span>
+          </div>
+          <div class="template-icon" id="templateIcon">❄</div>
+          <h3 class="template-title" id="templateTitle">–</h3>
+          <p class="template-description" id="templateDescription">–</p>
+          <div class="workscope-row">
+            <span class="workscope-label">Workscope ID</span>
+            <code class="workscope-id" id="workscopeId">–</code>
+          </div>
+        </div>
+
+        <!-- Progress Card -->
+        <div class="panel-card progress-card hidden" id="progressCard">
+          <div class="progress-header">
+            <span class="card-label">Project Completion</span>
+            <span class="progress-pct" id="progressPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <p class="progress-meta" id="progressMeta">Collecting project details…</p>
+        </div>
+
+        <!-- Collected Data Card -->
+        <div class="panel-card data-card hidden" id="dataCard">
+          <div class="card-header">
+            <span class="card-label">Project Details</span>
+            <span class="data-badge" id="dataBadge">0 fields</span>
+          </div>
+          <div class="data-fields" id="dataFields"></div>
+        </div>
+
+        <!-- Still Needed Card -->
+        <div class="panel-card missing-card hidden" id="missingCard">
+          <div class="card-header">
+            <span class="card-label">Still Needed</span>
+          </div>
+          <div class="missing-fields" id="missingFields"></div>
+        </div>
+
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

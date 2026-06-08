@@ -1,0 +1,23 @@
+# Binaries
+coolcalc-ai-demo
+coolcalc-ai-demo.exe
+
+# Go build cache
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go module cache
+vendor/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
