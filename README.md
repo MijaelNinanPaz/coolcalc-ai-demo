@@ -62,7 +62,7 @@ Debes ver `llama3.2:3b` en la lista.
 ### 3. Clonar el repositorio
 
 ```bash
-git clone https://github.com/TU-USUARIO/coolcalc-ai-demo.git
+git clone https://github.com/MijaelNinanPaz/coolcalc-ai-demo.git
 cd coolcalc-ai-demo
 ```
 
