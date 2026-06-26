@@ -6,120 +6,213 @@ import (
 	"sync"
 )
 
-// Turn represents a single exchange in the conversation history.
+// ─────────────────────────────────────────────────────────────────────────────
+// Stage — represents the current phase of the HVAC intake conversation
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Stage identifies the current phase of the intake conversation.
+type Stage int
+
+const (
+	StageTemplateSelection Stage = 1 // Waiting for the user to describe project
+	StageConfigResolution  Stage = 2 // Disambiguating configuration
+	StageDataCollection    Stage = 3 // Collecting required project fields
+	StageComplete          Stage = 4 // All required fields collected
+)
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Turn — a single exchange in the conversation history
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Turn holds one message in the conversation history.
 type Turn struct {
 	Role    string `json:"role"`    // "user" | "assistant"
 	Content string `json:"content"`
 }
 
-// Project holds the full state of an in-progress HVAC project session.
-type Project struct {
-	SessionID     string         `json:"session_id"`
-	TemplateKey   string         `json:"template_key"`
-	CollectedData map[string]any `json:"collected_data"`
-	FieldKeys     []string       `json:"field_keys"`    // ordered fields for this template
-	CurrentIndex  int            `json:"current_index"` // index of the next field to ask about
-	Status        string         `json:"status"`        // "selecting" | "collecting" | "complete"
-	History       []Turn         `json:"history"`
+// ─────────────────────────────────────────────────────────────────────────────
+// ZoneData — optional per-zone detail for mini-split systems
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ZoneData holds optional per-zone details for mini-split systems.
+type ZoneData struct {
+	ZoneNumber      int     `json:"zone_number"`
+	IndoorUnitStyle string  `json:"indoor_unit_style,omitempty"`
+	CoolingCapacity float64 `json:"cooling_capacity,omitempty"`
 }
 
-// TotalFields returns the number of fields this project requires.
-func (p *Project) TotalFields() int {
-	return len(p.FieldKeys)
+// ─────────────────────────────────────────────────────────────────────────────
+// Session — full in-memory state for one user conversation
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Session holds the complete state of an in-progress HVAC intake conversation.
+// Go is the single source of truth — the AI model stores nothing.
+type Session struct {
+	ID    string `json:"id"`
+	Stage Stage  `json:"stage"`
+
+	// ── Stage 1 output ───────────────────────────────────────
+	TemplateKey string `json:"template_key"`
+
+	// ── Stage 2 state ────────────────────────────────────────
+	CandidateIDs        []string `json:"candidate_ids"`         // IDs of remaining configurations
+	CurrentDisambigField string  `json:"current_disambig_field"` // field key being disambiguated
+	ResolvedConfigID    string   `json:"resolved_config_id"`     // set when Stage 2 completes
+	SearchEngine        string   `json:"search_engine"`
+	ComponentTypes      []string `json:"component_types"`
+
+	// ── Stage 3 state ────────────────────────────────────────
+	CollectedData map[string]any `json:"collected_data"` // field_key → value
+	ZonesData     []ZoneData     `json:"zones_data,omitempty"`
+
+	// ── Shared ───────────────────────────────────────────────
+	History []Turn `json:"history"` // full conversation history
 }
 
-// CompletedFields returns the number of fields that have been collected.
-func (p *Project) CompletedFields() int {
-	count := 0
-	for _, k := range p.FieldKeys {
-		if _, ok := p.CollectedData[k]; ok {
-			count++
+// ─────────────────────────────────────────────────────────────────────────────
+// Session Methods
+// ─────────────────────────────────────────────────────────────────────────────
+
+// AddTurn appends a message to the conversation history.
+func (s *Session) AddTurn(role, content string) {
+	s.History = append(s.History, Turn{Role: role, Content: content})
+}
+
+// RecentHistory returns up to the last n turns for AI context windows.
+func (s *Session) RecentHistory(n int) []Turn {
+	if len(s.History) <= n {
+		return s.History
+	}
+	return s.History[len(s.History)-n:]
+}
+
+// IsRequiredComplete returns true when every required field has been collected.
+func (s *Session) IsRequiredComplete(entry *TemplateEntry) bool {
+	for _, key := range entry.RequiredFields {
+		if _, ok := s.CollectedData[key]; !ok {
+			return false
 		}
 	}
-	return count
+	return true
 }
 
-// Progress returns completion percentage (0–100).
-func (p *Project) Progress() int {
-	total := p.TotalFields()
-	if total == 0 {
-		return 100
-	}
-	return (p.CompletedFields() * 100) / total
-}
-
-// MissingFields returns the ordered list of field keys not yet collected.
-func (p *Project) MissingFields() []string {
-	missing := []string{}
-	for _, k := range p.FieldKeys {
-		if _, ok := p.CollectedData[k]; !ok {
-			missing = append(missing, k)
+// MissingRequired returns the ordered slice of required field keys not yet collected.
+func (s *Session) MissingRequired(entry *TemplateEntry) []string {
+	missing := make([]string, 0)
+	for _, key := range entry.RequiredFields {
+		if _, ok := s.CollectedData[key]; !ok {
+			missing = append(missing, key)
 		}
 	}
 	return missing
 }
 
-// CurrentField returns the FieldDef for the field currently being asked, or nil if done.
-func (p *Project) CurrentField() *FieldDef {
-	if p.CurrentIndex >= len(p.FieldKeys) {
-		return nil
-	}
-	key := p.FieldKeys[p.CurrentIndex]
-	f, ok := allFields[key]
-	if !ok {
-		return nil
-	}
-	cp := f
-	return &cp
-}
-
-// AddTurn appends a message to the conversation history.
-func (p *Project) AddTurn(role, content string) {
-	p.History = append(p.History, Turn{Role: role, Content: content})
-}
-
-// AdvanceToNextMissing moves CurrentIndex past any already-collected fields.
-func (p *Project) AdvanceToNextMissing() {
-	for p.CurrentIndex < len(p.FieldKeys) {
-		key := p.FieldKeys[p.CurrentIndex]
-		if _, found := p.CollectedData[key]; !found {
-			return // found the next missing field
+// NextRequiredField returns the ProjectField for the first uncollected required field,
+// or nil if all required fields have been collected.
+func (s *Session) NextRequiredField(entry *TemplateEntry) *ProjectField {
+	for _, key := range entry.RequiredFields {
+		if _, ok := s.CollectedData[key]; !ok {
+			if f, exists := allProjectFields[key]; exists {
+				cp := f
+				return &cp
+			}
 		}
-		p.CurrentIndex++
 	}
+	return nil
 }
 
-// sessionStore holds all active projects, keyed by SessionID.
+// Progress returns the completion percentage (0–100) based on required fields.
+func (s *Session) Progress(entry *TemplateEntry) int {
+	total := len(entry.RequiredFields)
+	if total == 0 {
+		return 100
+	}
+	collected := 0
+	for _, key := range entry.RequiredFields {
+		if _, ok := s.CollectedData[key]; ok {
+			collected++
+		}
+	}
+	return (collected * 100) / total
+}
+
+// CollectedProjectFields returns the collected required fields as ordered display pairs.
+func (s *Session) CollectedProjectFields(entry *TemplateEntry) []CollectedField {
+	result := make([]CollectedField, 0)
+	// Required fields first (in order)
+	for _, key := range entry.RequiredFields {
+		val, ok := s.CollectedData[key]
+		if !ok {
+			continue
+		}
+		fd, exists := allProjectFields[key]
+		if !exists {
+			continue
+		}
+		result = append(result, CollectedField{
+			Key:   key,
+			Label: fd.Label,
+			Value: val,
+			Unit:  fd.Unit,
+		})
+	}
+	// Optional load calc fields if present
+	for _, key := range entry.OptionalFields {
+		val, ok := s.CollectedData[key]
+		if !ok {
+			continue
+		}
+		fd, exists := allProjectFields[key]
+		if !exists {
+			continue
+		}
+		result = append(result, CollectedField{
+			Key:      key,
+			Label:    fd.Label,
+			Value:    val,
+			Unit:     fd.Unit,
+			Optional: true,
+		})
+	}
+	return result
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Session Store
+// ─────────────────────────────────────────────────────────────────────────────
+
+// sessionStore holds all active sessions, keyed by session ID.
 var sessionStore sync.Map
 
-// newSession creates and stores a new empty project session.
-func newSession() *Project {
-	p := &Project{
-		SessionID:     generateID(),
+// newSession creates and persists a new empty session.
+func newSession() *Session {
+	s := &Session{
+		ID:            generateID(),
+		Stage:         StageTemplateSelection,
+		CandidateIDs:  []string{},
 		CollectedData: make(map[string]any),
-		Status:        "selecting",
 		History:       []Turn{},
 	}
-	sessionStore.Store(p.SessionID, p)
-	return p
+	sessionStore.Store(s.ID, s)
+	return s
 }
 
-// getSession retrieves an existing session by ID.
-func getSession(id string) *Project {
+// getSession retrieves an existing session by ID, or nil if not found.
+func getSession(id string) *Session {
 	val, ok := sessionStore.Load(id)
 	if !ok {
 		return nil
 	}
-	p, _ := val.(*Project)
-	return p
+	s, _ := val.(*Session)
+	return s
 }
 
-// saveSession persists the updated project back to the store.
-func saveSession(p *Project) {
-	sessionStore.Store(p.SessionID, p)
+// saveSession persists the updated session back to the store.
+func saveSession(s *Session) {
+	sessionStore.Store(s.ID, s)
 }
 
-// generateID produces a cryptographically random 32-character hex string.
+// generateID produces a cryptographically random 32-character hex session ID.
 func generateID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CoolCalc AI — HVAC Project Assistant</title>
-  <meta name="description" content="AI-powered HVAC project creation assistant. Describe your project in natural language and let AI guide you through the process.">
+  <title>CoolCalc AI — HVAC Intake Agent</title>
+  <meta name="description" content="AI-powered HVAC project intake assistant. Describe your project and let the AI guide configuration and data collection.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -13,15 +13,39 @@
 <body>
   <div class="app">
 
-    <!-- ── Header ─────────────────────────────────────── -->
+    <!-- ── Header ──────────────────────────────────────────────────── -->
     <header class="header">
       <div class="header-left">
         <div class="logo">
           <span class="logo-icon">❄</span>
           <span class="logo-text">CoolCalc<span class="logo-ai"> AI</span></span>
         </div>
-        <div class="header-badge">HVAC Project Assistant</div>
+        <div class="header-badge">HVAC Intake Agent</div>
       </div>
+
+      <!-- Stage progress -->
+      <div class="stage-progress" id="stageProgress" aria-label="Progress stages">
+        <div class="stage-step" id="step1" title="Template Selection">
+          <div class="step-dot"></div>
+          <span class="step-label">Template</span>
+        </div>
+        <div class="step-connector"></div>
+        <div class="stage-step" id="step2" title="Configuration">
+          <div class="step-dot"></div>
+          <span class="step-label">Config</span>
+        </div>
+        <div class="step-connector"></div>
+        <div class="stage-step" id="step3" title="Data Collection">
+          <div class="step-dot"></div>
+          <span class="step-label">Details</span>
+        </div>
+        <div class="step-connector"></div>
+        <div class="stage-step" id="step4" title="Complete">
+          <div class="step-dot"></div>
+          <span class="step-label">Done</span>
+        </div>
+      </div>
+
       <div class="header-right">
         <div class="status-indicator">
           <div class="status-dot" id="statusDot"></div>
@@ -30,24 +54,24 @@
       </div>
     </header>
 
-    <!-- ── Main Layout ─────────────────────────────────── -->
+    <!-- ── Main Layout ──────────────────────────────────────────────── -->
     <main class="main">
 
-      <!-- ── Chat Panel ──────────────────────────────── -->
+      <!-- ── Chat Panel ─────────────────────────────────────────────── -->
       <section class="chat-panel" aria-label="Conversation">
 
         <div class="chat-messages" id="chatMessages">
-          <!-- Welcome message -->
           <div class="message assistant" id="welcomeMsg">
             <div class="message-avatar">AI</div>
             <div class="message-body">
               <div class="message-bubble">
-                <p>Hello! I'm your <strong>CoolCalc AI</strong> assistant. I'll help you set up a new HVAC project by asking a few targeted questions.</p>
-                <p>Start by describing what you need — for example:</p>
+                <p>Hello! I'm your <strong>CoolCalc AI</strong> intake specialist. I'll guide you through selecting the right HVAC configuration and gathering all the project details.</p>
+                <p>Start by describing what you need, for example:</p>
                 <ul class="examples">
                   <li><em>"I need to install a mini-split for two bedrooms"</em></li>
                   <li><em>"My central AC is 15 years old and needs replacing"</em></li>
-                  <li><em>"I want to improve the air quality in my home"</em></li>
+                  <li><em>"I want to install a new gas furnace"</em></li>
+                  <li><em>"I want to improve indoor air quality"</em></li>
                 </ul>
               </div>
               <div class="message-time">Just now</div>
@@ -55,7 +79,6 @@
           </div>
         </div>
 
-        <!-- Input Area -->
         <div class="chat-input-area">
           <div class="chat-input-wrapper" id="inputWrapper">
             <textarea
@@ -77,20 +100,21 @@
 
       </section>
 
-      <!-- ── Project Panel ───────────────────────────── -->
+      <!-- ── Project Panel ───────────────────────────────────────────── -->
       <aside class="project-panel" id="projectPanel" aria-label="Project details">
 
         <!-- Empty state -->
         <div class="project-empty" id="projectEmpty">
           <div class="empty-icon">🏗</div>
           <h3>No project yet</h3>
-          <p>Describe your HVAC project in the chat to get started.</p>
+          <p>Describe your HVAC project to get started.</p>
         </div>
 
         <!-- Template Card -->
         <div class="panel-card template-card hidden" id="templateCard">
           <div class="card-header">
             <span class="card-label">Selected Template</span>
+            <span class="card-check hidden" id="templateCheck">✓</span>
           </div>
           <div class="template-icon" id="templateIcon">❄</div>
           <h3 class="template-title" id="templateTitle">–</h3>
@@ -101,7 +125,39 @@
           </div>
         </div>
 
-        <!-- Progress Card -->
+        <!-- Disambiguation Card (Stage 2) -->
+        <div class="panel-card disambig-card hidden" id="disambigCard">
+          <div class="card-header">
+            <span class="card-label">Narrowing Configuration</span>
+          </div>
+          <div class="disambig-candidates">
+            <span class="disambig-count" id="disambigCount">–</span>
+            <span class="disambig-label">configurations remaining</span>
+          </div>
+          <div class="disambig-bar">
+            <div class="disambig-fill" id="disambigFill"></div>
+          </div>
+          <p class="disambig-hint">Answering questions to find the exact match…</p>
+        </div>
+
+        <!-- Resolved Config Card (Stage 3+) -->
+        <div class="panel-card config-card hidden" id="configCard">
+          <div class="card-header">
+            <span class="card-label">Configuration</span>
+            <span class="config-check">✓</span>
+          </div>
+          <p class="config-description" id="configDescription">–</p>
+          <div class="config-row">
+            <span class="config-row-label">Search Engine</span>
+            <span class="config-row-value" id="configSearchEngine">–</span>
+          </div>
+          <div class="config-components hidden" id="configComponentsWrap">
+            <span class="config-row-label">Components</span>
+            <div class="config-component-tags" id="configComponents"></div>
+          </div>
+        </div>
+
+        <!-- Progress Card (Stage 3+) -->
         <div class="panel-card progress-card hidden" id="progressCard">
           <div class="progress-header">
             <span class="card-label">Project Completion</span>
@@ -113,7 +169,7 @@
           <p class="progress-meta" id="progressMeta">Collecting project details…</p>
         </div>
 
-        <!-- Collected Data Card -->
+        <!-- Collected Data Card (Stage 3+) -->
         <div class="panel-card data-card hidden" id="dataCard">
           <div class="card-header">
             <span class="card-label">Project Details</span>
@@ -122,7 +178,7 @@
           <div class="data-fields" id="dataFields"></div>
         </div>
 
-        <!-- Still Needed Card -->
+        <!-- Missing Fields Card (Stage 3) -->
         <div class="panel-card missing-card hidden" id="missingCard">
           <div class="card-header">
             <span class="card-label">Still Needed</span>
